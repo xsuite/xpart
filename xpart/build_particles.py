@@ -336,10 +336,12 @@ def build_particles(_context=None, _buffer=None, _offset=None, _capacity=None,
                 particle_ref.pdg_id = pdg_id
 
         if match_at_s is not None:
+            ds = match_at_s - s_at_element
 
-            if np.abs(match_at_s - s_at_element) < s_tol:
+            if np.abs(ds) < s_tol:
                 match_at_s = None
             else:
+                assert ds > 0
                 # Check that match_at_s and at_element are consistent
                 names_between = tt.rows[tt.s < match_at_s].rows[:at_element].name
                 assert len(names_between) > 0
@@ -370,8 +372,6 @@ def build_particles(_context=None, _buffer=None, _offset=None, _capacity=None,
                     particle_on_co = tw_init.particle_on_co
                 else:
                     # Transport the W_matrix and particle_on_co from at_element to match_at_s
-                    ds = match_at_s - s_at_element
-                    assert ds > 0
 
                     tw_transport = _trasport_twiss_over_drift(line.env, tw_init, ds)
 
