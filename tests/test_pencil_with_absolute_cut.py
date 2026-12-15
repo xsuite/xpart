@@ -7,6 +7,7 @@ import json
 import pathlib
 from itertools import product
 import numpy as np
+import pytest
 
 import xpart as xp
 import xtrack as xt
@@ -126,3 +127,37 @@ def test_pencil_with_absolute_cut(test_context):
 
         xo.assert_allclose(zeta, particles.zeta, atol=5e-10, rtol=1e-6)
         xo.assert_allclose(delta, particles.delta, atol=5e-10, rtol=1e-6)
+
+
+@pytest.mark.parametrize('match_at_s', [None, 0.2])
+def test_pencil_reuses_twiss(monkeypatch, match_at_s):
+    line = xt.Line(elements=[xt.Drift(length=0.5),
+                            xt.LineSegmentMap(length=1., betx=2., bety=3.,
+                                              qx=0.31, qy=0.32, qs=0.01, bets=1.)],
+                   element_names=['drift', 'map'])
+    line.set_particle_ref('proton', p0c=7e12)
+    line.build_tracker()
+    original_twiss = line.twiss
+    calls = []
+
+    def count_twiss(*args, **kwargs):
+        calls.append(1)
+        return original_twiss(*args, **kwargs)
+
+    monkeypatch.setattr(line, 'twiss', count_twiss)
+    opts = dict(plane='x', absolute_cut=2e-3, dr_sigmas=0.2, line=line,
+                nemitt_x=2e-6, nemitt_y=2e-6, at_element='drift',
+                match_at_s=match_at_s, method='6d')
+    np.random.seed(12345)
+    x, px = xp.generate_2D_pencil_with_absolute_cut(100, **opts)
+    assert len(calls) == 1
+    assert np.all(x >= 2e-3 - 1e-12)
+    assert np.all(np.isfinite(px))
+    if match_at_s is None:
+        twiss = original_twiss(method='6d').rows['drift']
+        calls.clear()
+        np.random.seed(12345)
+        x2, px2 = xp.generate_2D_pencil_with_absolute_cut(100, twiss=twiss, **opts)
+        assert not calls
+        np.testing.assert_allclose(x2, x)
+        np.testing.assert_allclose(px2, px)

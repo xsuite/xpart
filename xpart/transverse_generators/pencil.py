@@ -244,19 +244,26 @@ def generate_2D_pencil_with_absolute_cut(num_particles,
     else:
         drift_to_at_s = None
 
+    twiss_given = twiss is not None
     if twiss is None:
-        # twiss = line.twiss(at_elements=([at_element] if match_at_s is None else None), at_s=match_at_s, **kwargs)
         twiss = line.twiss(**kwargs).rows[at_element]
         if match_at_s is not None:
             tt = line.tracker._tracker_data_base._line_table
             ds = match_at_s - tt['s', at_element]
             assert ds > 0
-            tw_init = twiss.get_twiss_init(at_element=at_element)
+            tw_init = twiss.get_twiss_init(at_element=0)
             twiss = _trasport_twiss_over_drift(line.env, tw_init, ds).rows['_end_point']
     if side=='+':
         assert twiss[plane][0] < absolute_cut, 'The cut is on the wrong side'
     else:
         assert twiss[plane][0] > absolute_cut, 'The cut is on the wrong side'
+
+    # The Twiss row already contains the optics at the matching position.
+    # Preserve the existing path for explicit particle-building overrides.
+    if len(twiss.s) == 1 and kwargs.keys() <= {'method'} and (
+            not twiss_given or kwargs.get('method', twiss.method) == twiss.method):
+        tw_init = twiss.get_twiss_init(at_element=0)
+        kwargs = dict(kwargs, W_matrix=tw_init.W_matrix, particle_on_co=tw_init.particle_on_co)
 
     # Generate a particle exactly on the jaw with no amplitude in other eigenvectors
     p_on_cut_at_element = line.build_particles(
