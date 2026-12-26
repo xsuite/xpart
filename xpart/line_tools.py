@@ -107,7 +107,9 @@ class XpartLineAPI:
             Offset in `_buffer` at which to allocate the returned particles.
         **kwargs
             Additional keyword arguments passed to `generate_longitudinal_coordinates`
-            and `build_particles`.
+            and `build_particles`. With a line, the default Twiss settings for
+            matching are `method='6d'` and `chrom=True`, independent of
+            `line.twiss_default`.
         
         Returns
         -------
