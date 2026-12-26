@@ -13,9 +13,32 @@ import xobjects as xo
 import xpart as xp
 import xtrack as xt
 
-from xobjects.test_helpers import for_all_test_contexts
+from xobjects.test_helpers import fix_random_seed, for_all_test_contexts
 
 TEST_DATA_FOLDER = pathlib.Path(__file__).parent / '../../xtrack/test_data'
+
+
+@for_all_test_contexts
+@fix_random_seed(12345)
+def test_gaussian_bunch_with_4d_twiss_default(test_context):
+    line = xt.Line(elements=[xt.LineSegmentMap(
+        length=100., qx=0.28, qy=0.31, betx=3., bety=5.,
+        longitudinal_mode='linear_fixed_qs', qs=0.01, bets=20.)],
+        particle_ref=xp.Particles(p0c=2e9))
+    line.build_tracker(_context=test_context)
+    options = dict(line=line, num_particles=16, sigma_z=0.08,
+                   nemitt_x=2e-6, nemitt_y=2.5e-6, _context=test_context)
+
+    rng_state = np.random.get_state()
+    reference = xp.generate_matched_gaussian_bunch(**options)
+    line.twiss_default.update(method='4d', chrom=False)
+    np.random.set_state(rng_state)
+    bunch = xp.generate_matched_gaussian_bunch(**options)
+
+    assert line.twiss_default == dict(method='4d', chrom=False)
+    for coord in ('x', 'px', 'y', 'py', 'zeta', 'delta'):
+        xo.assert_allclose(getattr(bunch, coord), getattr(reference, coord),
+                           rtol=1e-12, atol=1e-15)
 
 
 @for_all_test_contexts

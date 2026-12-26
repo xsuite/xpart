@@ -103,7 +103,9 @@ def generate_matched_gaussian_bunch(num_particles,
         to `num_particles`. Must be at least `num_particles`.
     **kwargs
         Additional keyword arguments passed to `generate_longitudinal_coordinates`
-        and `build_particles`.
+        and `build_particles`. With a line, the default Twiss settings for
+        matching are `method='6d'` and `chrom=True`, independent of
+        `line.twiss_default`.
 
     Returns
     -------
@@ -187,6 +189,14 @@ def generate_matched_gaussian_bunch(num_particles,
         else:
             raise ValueError(
                 "`line`, `particle_ref` or `particle_on_co` must be provided!")
+
+    if line is not None:
+        # Use the same optics for the longitudinal match and build_particles.
+        # A 4D Twiss gives a placeholder bets0 instead of the longitudinal beta.
+        if kwargs.get('method') is None:
+            kwargs['method'] = '6d'
+        if kwargs.get('chrom') is None:
+            kwargs['chrom'] = True
 
     zeta, delta, matcher = generate_longitudinal_coordinates(
         distribution='gaussian',
