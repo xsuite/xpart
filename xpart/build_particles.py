@@ -342,19 +342,18 @@ def build_particles(_context=None, _buffer=None, _offset=None, _capacity=None,
                 match_at_s = None
             else:
                 assert ds > 0
-                # Check that match_at_s and at_element are consistent
-                names_between = tt.rows[tt.s < match_at_s].rows[:at_element].name
-                assert len(names_between) > 0
-                expected_at_element = names_between[-1]
-                only_passives_between = all(
-                    xt._is_aperture(line.get(nn), line) or xt._behaves_like_drift(line.get(nn), line)
-                    for nn in names_between)
-                if (at_element != expected_at_element
-                    and (at_element >= expected_at_element or not only_passives_between)):
-                    raise ValueError("`match_at_s` can only be placed in the "
-                    "drifts downstream of the specified `at_element`. '"
-                    "No active element can be present in between."
-                    )
+                # Tracking starts at the entrance of at_element and stops
+                # before any elements located at the matching position.
+                idx_stop = np.searchsorted(tt.s, match_at_s, side='left')
+                for nn in line.element_names[idx_at_element:idx_stop]:
+                    element = line.get(nn)
+                    if not (xt._is_aperture(element, line)
+                            or xt._behaves_like_drift(element, line)):
+                        raise ValueError(
+                            "`match_at_s` can only be placed in the drifts "
+                            "downstream of the specified `at_element`. "
+                            "No active element can be present in between."
+                        )
 
         if W_matrix is None and line is not None:
             if method is not None:

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 import xpart as xp
 import xtrack as xt
@@ -199,6 +200,31 @@ def test_build_particles_normalized_match_at_s(test_context):
     assert (np.unique(particles.at_element[particles.state>0])[0]
                      == line.element_names.index('match_at_s'))
     xo.assert_allclose(particles.x, 0.02, atol=1e-14, rtol=0)
+
+
+@pytest.mark.parametrize('at_element', ['start', 1])
+@pytest.mark.parametrize('cross_kick', [False, True])
+def test_match_at_s_interval(at_element, cross_kick):
+    line = xt.Line(
+        elements=[xt.LineSegmentMap(length=100., qx=0.31, qy=0.32,
+                                    betx=5., bety=7., qs=0.01, bets=20.),
+                  xt.Marker(), xt.Drift(length=0.5), xt.Marker(),
+                  xt.Multipole(knl=[1e-3]), xt.Drift(length=0.5), xt.Marker()],
+        element_names=['ring', 'start', 'd1', 'marker', 'kick', 'd2', 'target'],
+        particle_ref=xt.Particles(p0c=7e12))
+    line.build_tracker()
+    kwargs = dict(line=line, at_element=at_element, x=2e-3, px_norm=0.,
+                  zeta=0., delta=0.)
+
+    if cross_kick:
+        # A pure drift would miss the kick and land 0.5 mm off target.
+        with pytest.raises(ValueError, match='No active element'):
+            xp.build_particles(match_at_s=101., **kwargs)
+    else:
+        # The kick at the matching position has not yet been applied.
+        particles = xp.build_particles(match_at_s=100.5, **kwargs)
+        line.track(particles, ele_stop='kick')
+        np.testing.assert_allclose(particles.x, 2e-3, rtol=0, atol=1e-14)
 
 
 @for_all_test_contexts
